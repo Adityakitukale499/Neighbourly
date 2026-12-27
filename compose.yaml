@@ -1,0 +1,38 @@
+name: neighbourly
+
+services:
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://neighbourly:${POSTGRES_PASSWORD:-neighbourly}@db:5432/neighbourly
+      JWT_SECRET: ${JWT_SECRET:-local-only-secret-change-me}
+      # Requests per minute per IP. Raise RATE_LIMIT_MAX when running the API test suite.
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
+      LOGIN_RATE_LIMIT_MAX: ${LOGIN_RATE_LIMIT_MAX:-10}
+    ports:
+      - "${APP_PORT:-8080}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: neighbourly
+      POSTGRES_USER: neighbourly
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-neighbourly}
+    ports:
+      # Published on localhost only, for `npm run dev` in backend/ and for inspecting data.
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neighbourly -d neighbourly"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db_data:
